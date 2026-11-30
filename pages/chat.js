@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { api } from '@/services/api';
 import Sidebar from '@/components/Sidebar';
 import ChatWindow from '@/components/ChatWindow';
+import { getSocket, closeSocket } from '@/utils/socket';
 
 export default function ChatPage() {
   const { user, loading: authLoading, logout } = useAuth();
@@ -73,28 +74,54 @@ export default function ChatPage() {
     }
   };
 
-  // ---- sending (REST version; Day 8 replaces this with Socket.io) ----
-  const sendMessage = async (text) => {
+    // ---- sending (Socket.io) ----
+  const sendMessage = (text) => {
     setError('');
     setMessages((m) => [...m, { role: 'user', content: text }]);
     setLoading(true);
-    try {
-      const d = await api('/chat/messages', {
-        method: 'POST',
-        body: { conversationId: activeRef.current, content: text, category },
-      });
-      selectActive(d.conversation._id);
-      setMessages(d.conversation.messages);
-      loadConversations();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setLoading(false);
-    }
+    getSocket().emit('chat:message', {
+      conversationId: activeRef.current,
+      content: text,
+      category,
+    });
   };
+
+  useEffect(() => {
+    if (!user) return;
+    const socket = getSocket();
+
+    const onStarted = ({ conversationId }) => {
+      if (!activeRef.current) selectActive(conversationId);
+    };
+    const onResponse = ({ conversation }) => {
+      if (activeRef.current === conversation._id) {
+        setMessages(conversation.messages);
+        setLoading(false);
+      }
+      loadConversations();
+    };
+    const onError = ({ message }) => {
+      setError(message);
+      setLoading(false);
+    };
+    const onConnectError = () => setError('Real-time connection failed. Try refreshing the page.');
+
+    socket.on('chat:started', onStarted);
+    socket.on('chat:response', onResponse);
+    socket.on('chat:error', onError);
+    socket.on('connect_error', onConnectError);
+    return () => {
+      socket.off('chat:started', onStarted);
+      socket.off('chat:response', onResponse);
+      socket.off('chat:error', onError);
+      socket.off('connect_error', onConnectError);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
   // ---- end sending ----
 
-  const handleLogout = () => {
+   const handleLogout = () => {
+    closeSocket();
     logout();
     router.replace('/login');
   };
