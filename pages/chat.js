@@ -7,6 +7,7 @@ import { api } from '@/services/api';
 import Sidebar from '@/components/Sidebar';
 import ChatWindow from '@/components/ChatWindow';
 import { getSocket, closeSocket } from '@/utils/socket';
+import SettingsModal from '@/components/SettingsModal';
 
 export default function ChatPage() {
   const { user, loading: authLoading, logout } = useAuth();
@@ -20,6 +21,7 @@ export default function ChatPage() {
   const [error, setError] = useState('');
   const [category, setCategory] = useState('casual');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
 
   const selectActive = (id) => {
     activeRef.current = id;
@@ -74,7 +76,7 @@ export default function ChatPage() {
     }
   };
 
-    // ---- sending (Socket.io) ----
+  // ---- sending (Socket.io) ----
   const sendMessage = (text) => {
     setError('');
     setMessages((m) => [...m, { role: 'user', content: text }]);
@@ -120,7 +122,19 @@ export default function ChatPage() {
   }, [user]);
   // ---- end sending ----
 
-   const handleLogout = () => {
+  const rateMessage = async (messageId, rating, feedback) => {
+    try {
+      await api(`/chat/conversations/${activeRef.current}/messages/${messageId}/rate`, {
+        method: 'PATCH',
+        body: { rating, feedback },
+      });
+      setMessages((ms) => ms.map((m) => (m._id === messageId ? { ...m, rating, feedback } : m)));
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
+  const handleLogout = () => {
     closeSocket();
     logout();
     router.replace('/login');
@@ -160,6 +174,21 @@ export default function ChatPage() {
                   Admin
                 </Link>
               )}
+              {messages.length === 0 && (
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="rounded border px-2 py-1 text-xs dark:border-gray-600 dark:bg-gray-800"
+                  title="Chat style for new conversation"
+                >
+                  <option value="casual">Casual</option>
+                  <option value="professional">Professional</option>
+                  <option value="creative">Creative</option>
+                </select>
+              )}
+              <button onClick={() => setShowSettings(true)} title="Settings">
+                ⚙️
+              </button>
               <button onClick={handleLogout} className="text-gray-500 hover:text-red-500">
                 Logout
               </button>
@@ -171,8 +200,10 @@ export default function ChatPage() {
             error={error}
             botName={user.settings.botName}
             onSend={sendMessage}
+            onRate={rateMessage}
           />
         </main>
+        {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
       </div>
     </>
   );
