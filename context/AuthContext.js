@@ -19,6 +19,11 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
+  // Apply the saved theme (light/dark) to the whole page
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', user?.settings?.theme === 'dark');
+  }, [user]);
+
   const authenticate = async (path, body) => {
     const d = await api(path, { method: 'POST', body });
     localStorage.setItem('token', d.token);

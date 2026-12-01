@@ -1,5 +1,13 @@
-export default function MessageBubble({ message, botName }) {
+export default function MessageBubble({ message, botName, onRate }) {
   const isUser = message.role === 'user';
+
+  const rate = (value) => {
+    if (!onRate || !message._id) return;
+    if (message.rating === value) return onRate(message._id, 0, '');
+    const feedback = value === -1 ? window.prompt('What went wrong? (optional)') || '' : '';
+    onRate(message._id, value, feedback);
+  };
+
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
       <div className="max-w-[85%] sm:max-w-[70%]">
@@ -15,6 +23,24 @@ export default function MessageBubble({ message, botName }) {
         >
           {message.content}
         </div>
+        {!isUser && onRate && message._id && (
+          <div className="mt-1 flex gap-2 text-sm">
+            <button
+              onClick={() => rate(1)}
+              className={message.rating === 1 ? '' : 'opacity-40 hover:opacity-100'}
+              title="Good response"
+            >
+              👍
+            </button>
+            <button
+              onClick={() => rate(-1)}
+              className={message.rating === -1 ? '' : 'opacity-40 hover:opacity-100'}
+              title="Bad response"
+            >
+              👎
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
